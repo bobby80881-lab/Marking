@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TEORI MARKING — BRI Mikro Region 8</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #F0F4F8; min-height: 100vh; }
+  input, button { font-family: inherit; }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: #F1F5F9; }
+  ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 3px; }
+  .spin { animation: spin 1s linear infinite; }
+  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  @media print {
+    .no-print { display: none !important; }
+    body { background: white; }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useCallback } = React;
+
+// ─── CONSTANTS ───────────────────────────────────────────────────────────────
+
+const SEGMENTS = {
+  performer: {
+    label: "Performer", sub: "Bisa & Mau",
+    color: "#00875A", bg: "#E3FCEF", border: "#00875A", icon: "🚀",
+    action: "Pertahankan & Kembangkan",
+    desc: "Skill tinggi, motivasi tinggi. Kandidat promosi atau role model tim.",
+  },
+  bisaTidakMau: {
+    label: "Bisa tapi Tidak Mau", sub: "Skill ada, malas/comfort zone",
+    color: "#FF8B00", bg: "#FFF4E5", border: "#FF8B00", icon: "⚡",
+    action: "Paksa Keluar Comfort Zone",
+    desc: "Skill ada namun motivasi rendah. Butuh konsekuensi nyata dan tantangan baru.",
+  },
+  mauTidakBisa: {
+    label: "Mau tapi Tidak Bisa", sub: "Motivasi ada, skill kurang",
+    color: "#0065FF", bg: "#DEEBFF", border: "#0065FF", icon: "📈",
+    action: "Intensifkan Coaching & Training",
+    desc: "Motivasi tinggi namun skill masih kurang. Investasikan waktu coaching intensif.",
+  },
+  tidakMauTidakBisa: {
+    label: "Tidak Mau & Tidak Bisa", sub: "Resistif + underperform",
+    color: "#DE350B", bg: "#FFEBE6", border: "#DE350B", icon: "🔴",
+    action: "Marking Ketat — Evaluasi Posisi",
+    desc: "Resistif dan underperform. Jalur 3 bulan MARKING dengan keputusan final posisi.",
+  },
+};
+
+const MANTRI_QUESTIONS = [
+  { id:"kpi",      dim:"skill",    label:"Pencapaian KPI Outstanding",        desc:"Apakah angka OS aktif sesuai target RKA?" },
+  { id:"npl",      dim:"skill",    label:"Kualitas Portofolio / NPL",         desc:"Apakah NPL dan SML terkendali sesuai threshold?" },
+  { id:"aktivitas",dim:"skill",    label:"Aktivitas Lapangan & Kunjungan",    desc:"Frekuensi kunjungan nasabah dan pipeline aktif?" },
+  { id:"produk",   dim:"skill",    label:"Penguasaan Produk BRI Mikro",       desc:"Kemampuan menjelaskan dan menjual produk mikro?" },
+  { id:"proses",   dim:"skill",    label:"Kepatuhan Proses & Pelaporan",      desc:"Kelengkapan dokumentasi dan ketepatan laporan harian?" },
+  { id:"inisiatif",dim:"motivasi", label:"Inisiatif & Semangat Kerja",        desc:"Apakah proaktif mencari solusi tanpa harus didorong?" },
+  { id:"responsif",dim:"motivasi", label:"Responsivitas terhadap Coaching",   desc:"Seberapa cepat memperbaiki diri pasca sesi coaching?" },
+];
+
+const KAUNIT_QUESTIONS = [
+  { id:"kpi_team", label:"Pencapaian KPI Tim secara Keseluruhan",   desc:"Apakah tim unit secara agregat mencapai target OS, SML, NPL?" },
+  { id:"coaching", label:"Kualitas Coaching & Pembinaan",           desc:"Apakah coaching dilakukan terstruktur, terdokumentasi, dan ada follow-up?" },
+  { id:"monitor",  label:"Disiplin Monitoring Harian & Mingguan",   desc:"Konsistensi evaluasi sore hari dan rekap mingguan kepada mantri?" },
+  { id:"develop",  label:"Pengembangan Kapabilitas Tim",            desc:"Apakah ada upaya nyata meningkatkan skill mantri underperform?" },
+  { id:"leadership",label:"Kepemimpinan & Komunikasi",              desc:"Kemampuan mengarahkan, memotivasi, dan menyelesaikan konflik tim?" },
+  { id:"doc",      label:"Kepatuhan Dokumentasi MARKING",           desc:"Kelengkapan form evaluasi bulanan dan 3 bulanan yang ditandatangani?" },
+  { id:"inisiatif_k",label:"Inisiatif & Problem Solving",           desc:"Apakah proaktif eskalasi masalah dan menyusun action plan?" },
+];
+
+const MATRIX_DATA = [
+  { kaunit:"A", kaunitLabel:"Strong Performer\n& Strong Leader", kaunitColor:"#00875A",
+    teams:[
+      { profile:"Dominan Performer",      strategy:"Akselerasi — Push ke target stretch, delegasi lebih luas, siapkan pipeline promosi." },
+      { profile:"Dominan Bisa-Tidak Mau", strategy:"Gunakan otoritas Kaunit untuk beri konsekuensi nyata. Rotasi tugas, tambah tantangan. MARKING ketat bulan 1." },
+      { profile:"Dominan Mau-Tidak Bisa", strategy:"Optimalkan Kaunit sebagai coach. Buat learning journey mingguan, pair dengan performer. Target quick wins." },
+      { profile:"Dominan Resistif",        strategy:"Full MARKING protokol. Kaunit dokumentasikan semua sesi. Eskalasi ke MBM di bulan 2 jika tak ada perbaikan." },
+    ]},
+  { kaunit:"B", kaunitLabel:"Strong Performer\n& Weak Leader", kaunitColor:"#0065FF",
+    teams:[
+      { profile:"Dominan Performer",      strategy:"Tim bisa jalan mandiri. Fokuskan Kaunit pada angka dan KPI. MBM turun tangan untuk coaching aspek leadership Kaunit." },
+      { profile:"Dominan Bisa-Tidak Mau", strategy:"Risiko tinggi — Kaunit tak cukup kuat motivasi tim. MBM harus aktif backup coaching. Pertimbangkan joint monitoring." },
+      { profile:"Dominan Mau-Tidak Bisa", strategy:"Kaunit perlu dikembangkan skill coaching-nya paralel. Assign RM Mikro sebagai mentor. Mantri bisa dibantu training eksternal." },
+      { profile:"Dominan Resistif",        strategy:"Situasi kritis. MBM langsung ambil alih monitoring. MARKING Kaunit sekaligus MARKING tim. Keputusan posisi di bulan 2." },
+    ]},
+  { kaunit:"C", kaunitLabel:"Weak Performer\n& Strong Leader", kaunitColor:"#FF8B00",
+    teams:[
+      { profile:"Dominan Performer",      strategy:"Mantri bisa tutupi gap Kaunit sementara. Fokus MARKING Kaunit pada KPI pribadi. Tim tetap bisa tumbuh." },
+      { profile:"Dominan Bisa-Tidak Mau", strategy:"Kombinasi berbahaya. Kaunit harus ditopang MBM intensif. Rancang target harian yang sangat spesifik dan terukur." },
+      { profile:"Dominan Mau-Tidak Bisa", strategy:"Leadership Kaunit bisa jadi aset. Fasilitasi training bersama Kaunit dan mantri. Coach the coach approach." },
+      { profile:"Dominan Resistif",        strategy:"Risiko tinggi double underperform. Evaluasi posisi Kaunit paralel dengan MARKING mantri. Pertimbangkan restrukturisasi unit." },
+    ]},
+  { kaunit:"D", kaunitLabel:"Weak Performer\n& Weak Leader", kaunitColor:"#DE350B",
+    teams:[
+      { profile:"Dominan Performer",      strategy:"Tim menyelamatkan unit. MBM segera marking Kaunit. Manfaatkan performer sebagai acting lead informal." },
+      { profile:"Dominan Bisa-Tidak Mau", strategy:"Unit dalam kondisi kritis. MARKING total semua lapis. MBM dan RMBH harus turun langsung. Target stabilisasi bulan 1." },
+      { profile:"Dominan Mau-Tidak Bisa", strategy:"Potensi ada tapi tanpa kepemimpinan akan lama. Ganti atau rotasi Kaunit menjadi prioritas utama sambil jaga semangat tim." },
+      { profile:"Dominan Resistif",        strategy:"⚠️ DARURAT — Unit tidak produktif. Escalate ke Area Head. Evaluasi posisi Kaunit di bulan 1. MARKING seluruh mantri secara simultan." },
+    ]},
+];
+
+// ─── HELPERS ─────────────────────────────────────────────────────────────────
+
+const avg = arr => arr.length ? arr.reduce((a,b)=>a+b,0)/arr.length : 0;
+
+const classifyMantri = scores => {
+  const s = avg(["kpi","npl","aktivitas","produk","proses"].map(k=>scores[k]||0));
+  const m = avg(["inisiatif","responsif"].map(k=>scores[k]||0));
+  if (s>=3.5&&m>=3.5) return { key:"performer",           skillAvg:s, motivasiAvg:m };
+  if (s>=3.5&&m<3.5)  return { key:"bisaTidakMau",         skillAvg:s, motivasiAvg:m };
+  if (s<3.5&&m>=3.5)  return { key:"mauTidakBisa",         skillAvg:s, motivasiAvg:m };
+  return                      { key:"tidakMauTidakBisa",   skillAvg:s, motivasiAvg:m };
+};
+
+const classifyKaunit = scores => {
+  const t = avg(Object.values(scores).filter(v=>v>0));
+  if (t>=4)   return { label:"Strong Performer & Strong Leader", color:"#00875A", grade:"A" };
+  if (t>=3.2) return { label:"Strong Performer & Weak Leader",   color:"#0065FF", grade:"B" };
+  if (t>=2.5) return { label:"Weak Performer & Strong Leader",   color:"#FF8B00", grade:"C" };
+  return        { label:"Weak Performer & Weak Leader",          color:"#DE350B", grade:"D" };
+};
+
+const now = () => new Date().toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"});
+
+// ─── STAR RATING ─────────────────────────────────────────────────────────────
+
+function StarRating({ value, onChange, label, desc }) {
+  return (
+    <div style={{marginBottom:14,padding:"12px 14px",background:"#F8FAFC",borderRadius:10,border:"1px solid #E2E8F0"}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:10}}>
+        <div style={{flex:1}}>
+          <div style={{fontWeight:600,fontSize:13,color:"#1E3A5F"}}>{label}</div>
+          <div style={{fontSize:11,color:"#64748B",marginTop:2}}>{desc}</div>
+        </div>
+        <div style={{display:"flex",gap:4,flexShrink:0}}>
+          {[1,2,3,4,5].map(n=>(
+            <button key={n} onClick={()=>onChange(n)} style={{
+              width:30,height:30,borderRadius:6,border:"none",cursor:"pointer",
+              background:n<=value?"#003087":"#E2E8F0",
+              color:n<=value?"#FFF":"#94A3B8",
+              fontWeight:700,fontSize:13,transition:"all 0.15s"
+            }}>{n}</button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── TAB 1: MAPPING MANTRI ───────────────────────────────────────────────────
+
+function MantriMapping() {
+  const [scores,setScores]       = useState({});
+  const [name,setName]           = useState("");
+  const [unitName,setUnitName]   = useState("");
+  const [result,setResult]       = useState(null);
+  const [mappedList,setMappedList] = useState([]);
+
+  const allFilled = MANTRI_QUESTIONS.every(q=>scores[q.id]>0);
+
+  const handleClassify = () => {
+    if (!name.trim()) return alert("Masukkan nama mantri terlebih dahulu.");
+    setResult({ name, unitName, ...classifyMantri(scores), scores:{...scores} });
+  };
+
+  const handleSave = () => {
+    if (!result) return;
+    setMappedList(p=>[...p, result]);
+    setScores({}); setName(""); setUnitName(""); setResult(null);
+  };
+
+  const handlePrint = () => window.print();
+
+  const segment = result ? SEGMENTS[result.key] : null;
+
+  const grouped = Object.keys(SEGMENTS).map(k=>({
+    key:k, data:SEGMENTS[k],
+    members:mappedList.filter(m=>m.key===k)
+  })).filter(g=>g.members.length>0);
+
+  return (
+    <div>
+      <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1fr)",gap:16}}>
+        {/* Form */}
+        <div style={{background:"#FFF",borderRadius:14,padding:20,border:"1px solid #E2E8F0"}}>
+          <Tag num="1" label="Identitas Mantri" />
+          <input value={name} onChange={e=>setName(e.target.value)} placeholder="Nama Mantri..."
+            style={inputStyle} />
+          <input value={unitName} onChange={e=>setUnitName(e.target.value)} placeholder="Nama Unit Kerja..."
+            style={{...inputStyle, marginTop:8}} />
+
+          <Tag num="2" label="Penilaian Skill (1–5)" style={{marginTop:14}} />
+          <div style={{fontSize:11,fontWeight:700,color:"#64748B",textTransform:"uppercase",letterSpacing:1,marginBottom:8}}>
+            🔧 Dimensi Skill
+          </div>
+          {MANTRI_QUESTIONS.filter(q=>q.dim==="skill").map(q=>(
+            <StarRating key={q.id} label={q.label} desc={q.desc}
+              value={scores[q.id]||0} onChange={v=>setScores(p=>({...p,[q.id]:v}))} />
+          ))}
+          <div style={{fontSize:11,fontWeight:700,color:"#64748B",textTransform:"uppercase",letterSpacing:1,margin:"10px 0 8px"}}>
+            🔥 Dimensi Motivasi
+          </div>
+          {MANTRI_QUESTIONS.filter(q=>q.dim==="motivasi").map(q=>(
+            <StarRating key={q.id} label={q.label} desc={q.desc}
+              value={scores[q.id]||0} onChange={v=>setScores(p=>({...p,[q.id]:v}))} />
+          ))}
+          <button onClick={handleClassify} disabled={!allFilled||!name.trim()}
+            style={{...btnStyle, opacity:allFilled&&name.trim()?1:0.4, cursor:allFilled&&name.trim()?"pointer":"not-allowed", marginTop:12}}>
+            Klasifikasikan Mantri →
+          </button>
+        </div>
+
+        {/* Result */}
+        <div>
+          {result && segment ? (
+            <div style={{background:segment.bg,border:`2px solid ${segment.border}`,borderRadius:14,padding:20,marginBottom:14}}>
+              <div style={{fontSize:32,marginBottom:6}}>{segment.icon}</div>
+              <div style={{fontWeight:800,fontSize:18,color:segment.color}}>{result.name}</div>
+              {result.unitName&&<div style={{fontSize:13,color:"#475569"}}>{result.unitName}</div>}
+              <div style={{fontWeight:700,fontSize:15,color:segment.color,marginTop:6}}>{segment.label}</div>
+              <div style={{fontSize:12,color:"#475569",marginTop:2}}>{segment.sub}</div>
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginTop:14}}>
+                <ScoreBox label="SKILL" val={result.skillAvg} />
+                <ScoreBox label="MOTIVASI" val={result.motivasiAvg} />
+              </div>
+              <div style={{marginTop:12,padding:"12px 14px",background:"#FFF",borderRadius:8,border:`1px solid ${segment.border}`}}>
+                <div style={{fontWeight:700,fontSize:12,color:segment.color,marginBottom:4}}>🎯 {segment.action}</div>
+                <div style={{fontSize:12,color:"#475569",lineHeight:1.6}}>{segment.desc}</div>
+              </div>
+              <div style={{display:"flex",gap:8,marginTop:12}}>
+                <button onClick={handleSave}
+                  style={{...btnStyle,flex:1,background:segment.color}}>
+                  ✓ Simpan ke Daftar
+                </button>
+                <button onClick={handlePrint} className="no-print"
+                  style={{...btnStyle,flex:"0 0 auto",background:"#475569",padding:"11px 16px"}}>
+                  🖨️
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div style={{background:"#F8FAFC",border:"2px dashed #CBD5E1",borderRadius:14,padding:40,textAlign:"center",color:"#94A3B8"}}>
+              <div style={{fontSize:42,marginBottom:10}}>📋</div>
+              <div style={{fontWeight:600,fontSize:14}}>Isi penilaian di sebelah kiri</div>
+              <div style={{fontSize:12,marginTop:4}}>Hasil klasifikasi akan muncul di sini</div>
+            </div>
+          )}
+          {/* 2x2 Matriks */}
+          <div style={{background:"#FFF",borderRadius:14,padding:16,border:"1px solid #E2E8F0"}}>
+            <div style={{fontWeight:700,fontSize:13,color:"#1E3A5F",marginBottom:10}}>📊 Referensi Matriks</div>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:6}}>
+              {Object.entries(SEGMENTS).map(([k,s])=>(
+                <div key={k} style={{background:s.bg,border:`1px solid ${s.border}`,borderRadius:8,padding:"8px 10px"}}>
+                  <div style={{fontSize:14}}>{s.icon}</div>
+                  <div style={{fontWeight:700,fontSize:11,color:s.color,marginTop:3}}>{s.label}</div>
+                  <div style={{fontSize:10,color:"#64748B"}}>{s.sub}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Daftar */}
+      {mappedList.length>0&&(
+        <div style={{marginTop:20,background:"#FFF",borderRadius:14,padding:20,border:"1px solid #E2E8F0"}}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
+            <div style={{fontWeight:700,fontSize:15,color:"#1E3A5F"}}>
+              📋 Daftar MARKING — {mappedList.length} Mantri
+            </div>
+            <button onClick={handlePrint} className="no-print"
+              style={{...btnStyle,padding:"8px 14px",fontSize:12,background:"#475569"}}>
+              🖨️ Cetak Daftar
+            </button>
+          </div>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(200px,1fr))",gap:10}}>
+            {grouped.map(g=>(
+              <div key={g.key} style={{border:`1.5px solid ${g.data.border}`,borderRadius:10,overflow:"hidden"}}>
+                <div style={{background:g.data.color,padding:"8px 12px",display:"flex",alignItems:"center",gap:6}}>
+                  <span style={{fontSize:16}}>{g.data.icon}</span>
+                  <span style={{color:"#FFF",fontWeight:700,fontSize:12}}>{g.data.label}</span>
+                </div>
+                {g.members.map((m,i)=>(
+                  <div key={i} style={{padding:"8px 12px",borderBottom:"1px solid #F1F5F9",display:"flex",justifyContent:"space-between"}}>
+                    <div>
+                      <div style={{fontSize:12,fontWeight:600,color:"#1E3A5F"}}>{m.name}</div>
+                      {m.unitName&&<div style={{fontSize:10,color:"#94A3B8"}}>{m.unitName}</div>}
+                    </div>
+                    <div style={{fontSize:10,color:"#64748B",textAlign:"right"}}>
+                      <div>S:{m.skillAvg.toFixed(1)}</div>
+                      <div>M:{m.motivasiAvg.toFixed(1)}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── TAB 2: FORM PENILAIAN ───────────────────────────────────────────────────
+
+function FormPenilaian() {
+  const [mode,setMode]             = useState("mantri");
+  const [scores,setScores]         = useState({});
+  const [evalName,setEvalName]     = useState("");
+  const [evalUnit,setEvalUnit]     = useState("");
+  const [evtr,setEvtr]             = useState("");
+  const [month,setMonth]           = useState("");
+  const [catatan,setCatatan]       = useState("");
+  const [submitted,setSubmitted]   = useState(false);
+  const [history,setHistory]       = useState([]);
+
+  const questions = mode==="manager" ? KAUNIT_QUESTIONS : MANTRI_QUESTIONS;
+  const allFilled  = questions.every(q=>scores[q.id]>0);
+  const totalScore = avg(Object.values(scores).filter(v=>v>0));
+
+  const classification = mode==="manager"
+    ? classifyKaunit(scores)
+    : (()=>{ const r=classifyMantri(scores); return {label:SEGMENTS[r.key].label,color:SEGMENTS[r.key].color,grade:r.key}; })();
+
+  const handleSubmit = () => {
+    setHistory(p=>[...p,{mode,evalName,evalUnit,evtr,month,catatan,scores:{...scores},totalScore,classification,ts:now()}]);
+    setSubmitted(true);
+  };
+
+  const handleReset = () => {
+    setScores({}); setEvalName(""); setEvalUnit(""); setEvtr(""); setMonth(""); setCatatan(""); setSubmitted(false);
+  };
+
+  if (submitted) {
+    const latest = history[history.length-1];
+    const seg    = mode==="mantri" ? SEGMENTS[latest.classification.grade] : null;
+    return (
+      <div>
+        {/* Hasil */}
+        <div style={{background:"#E3FCEF",border:"2px solid #00875A",borderRadius:14,padding:28,textAlign:"center",marginBottom:20}}>
+          <div style={{fontSize:44,marginBottom:8}}>✅</div>
+          <div style={{fontWeight:800,fontSize:20,color:"#00875A"}}>Evaluasi Berhasil Disimpan</div>
+          <div style={{fontWeight:600,fontSize:16,color:"#1E3A5F",marginTop:8}}>{latest.evalName}</div>
+          {latest.evalUnit&&<div style={{fontSize:13,color:"#475569"}}>{latest.evalUnit}</div>}
+          <div style={{fontSize:13,color:"#475569",marginTop:2}}>
+            Dievaluasi oleh: {latest.evtr} &nbsp;|&nbsp; {latest.month}
+          </div>
+          <div style={{display:"inline-block",marginTop:12,padding:"8px 20px",borderRadius:8,
+            background:latest.classification.color,color:"#FFF",fontWeight:700,fontSize:14}}>
+            {seg?seg.icon+" ":""}{latest.classification.label}
+          </div>
+          <div style={{fontSize:28,fontWeight:900,color:"#1E3A5F",marginTop:10}}>
+            {latest.totalScore.toFixed(2)} <span style={{fontSize:14,color:"#94A3B8"}}>/ 5.00</span>
+          </div>
+          {latest.catatan&&(
+            <div style={{marginTop:12,padding:"10px 16px",background:"#FFF",borderRadius:8,fontSize:13,color:"#475569",textAlign:"left"}}>
+              <strong>Catatan:</strong> {latest.catatan}
+            </div>
+          )}
+          <div style={{display:"flex",gap:10,justifyContent:"center",marginTop:16}}>
+            <button onClick={()=>window.print()} className="no-print"
+              style={{...btnStyle,background:"#475569"}}>🖨️ Cetak / Simpan PDF</button>
+            <button onClick={handleReset}
+              style={btnStyle}>+ Evaluasi Baru</button>
+          </div>
+        </div>
+
+        {/* Riwayat */}
+        {history.length>0&&(
+          <div style={{background:"#FFF",borderRadius:14,padding:20,border:"1px solid #E2E8F0"}}>
+            <div style={{fontWeight:700,fontSize:15,color:"#1E3A5F",marginBottom:12}}>📂 Riwayat Evaluasi Sesi Ini</div>
+            <div style={{overflowX:"auto"}}>
+              <table style={{width:"100%",borderCollapse:"collapse",fontSize:12}}>
+                <thead>
+                  <tr style={{background:"#003087",color:"#FFF"}}>
+                    {["Nama","Mode","Evaluator","Periode","Skor","Klasifikasi","Tanggal"].map(h=>(
+                      <th key={h} style={{padding:"8px 12px",textAlign:"left",fontWeight:700,whiteSpace:"nowrap"}}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {history.map((e,i)=>(
+                    <tr key={i} style={{background:i%2===0?"#F8FAFC":"#FFF"}}>
+                      <td style={{padding:"8px 12px",fontWeight:600,color:"#1E3A5F"}}>{e.evalName}</td>
+                      <td style={{padding:"8px 12px",color:"#475569"}}>{e.mode==="manager"?"Kaunit→Mgr":"Mantri→Kaunit"}</td>
+                      <td style={{padding:"8px 12px",color:"#475569"}}>{e.evtr}</td>
+                      <td style={{padding:"8px 12px",color:"#475569"}}>{e.month}</td>
+                      <td style={{padding:"8px 12px",fontWeight:700}}>{e.totalScore.toFixed(2)}</td>
+                      <td style={{padding:"8px 12px"}}>
+                        <span style={{background:e.classification.color,color:"#FFF",borderRadius:5,padding:"2px 8px",fontSize:10,fontWeight:700}}>
+                          {e.classification.label}
+                        </span>
+                      </td>
+                      <td style={{padding:"8px 12px",color:"#94A3B8"}}>{e.ts}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div style={{maxWidth:680,margin:"0 auto"}}>
+      {/* Mode */}
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:20}}>
+        {[
+          { key:"mantri",  label:"📋 Penilaian Mantri",  sub:"Kaunit menilai Mantri" },
+          { key:"manager", label:"📋 Penilaian Kaunit",   sub:"MBM/Manager menilai Kaunit" },
+        ].map(opt=>(
+          <button key={opt.key} onClick={()=>{setMode(opt.key);setScores({});}}
+            style={{padding:"14px 16px",borderRadius:12,border:`2px solid ${mode===opt.key?"#003087":"#E2E8F0"}`,
+              background:mode===opt.key?"#003087":"#FFF",cursor:"pointer",textAlign:"left"}}>
+            <div style={{fontWeight:700,fontSize:13,color:mode===opt.key?"#FFF":"#1E3A5F"}}>{opt.label}</div>
+            <div style={{fontSize:11,color:mode===opt.key?"rgba(255,255,255,0.65)":"#94A3B8",marginTop:2}}>{opt.sub}</div>
+          </button>
+        ))}
+      </div>
+
+      {/* Header Info */}
+      <div style={{background:"#FFF",borderRadius:14,padding:20,border:"1px solid #E2E8F0",marginBottom:14}}>
+        <div style={{fontWeight:700,fontSize:14,color:"#1E3A5F",marginBottom:12}}>
+          📝 {mode==="manager"?"Form Evaluasi Kaunit — MBM/RMBH":"Form Evaluasi Mantri — Kaunit"}
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:10}}>
+          <FieldBox label={mode==="manager"?"Nama Kaunit yang Dinilai":"Nama Mantri yang Dinilai"}
+            value={evalName} onChange={setEvalName} placeholder="Nama yang dinilai..." />
+          <FieldBox label={mode==="manager"?"Unit / Kantor":"Unit Kerja"}
+            value={evalUnit} onChange={setEvalUnit} placeholder="Nama unit..." />
+          <FieldBox label={mode==="manager"?"Nama Manager (MBM/RMBH)":"Nama Kaunit Penilai"}
+            value={evtr} onChange={setEvtr} placeholder="Nama penilai..." />
+          <FieldBox label="Periode Evaluasi"
+            value={month} onChange={setMonth} placeholder="Mis: April 2026 / Q1 2026" />
+        </div>
+      </div>
+
+      {/* Questions */}
+      <div style={{background:"#FFF",borderRadius:14,padding:20,border:"1px solid #E2E8F0",marginBottom:14}}>
+        <div style={{fontWeight:700,fontSize:14,color:"#1E3A5F",marginBottom:12}}>📊 Penilaian Kinerja (1=Sangat Kurang · 5=Sangat Baik)</div>
+        {questions.map((q,i)=>(
+          <div key={q.id}>
+            <div style={{fontSize:10,color:"#94A3B8",fontWeight:700,marginBottom:4}}>KRITERIA {i+1}</div>
+            <StarRating label={q.label} desc={q.desc} value={scores[q.id]||0}
+              onChange={v=>setScores(p=>({...p,[q.id]:v}))} />
+          </div>
+        ))}
+      </div>
+
+      {/* Catatan */}
+      <div style={{background:"#FFF",borderRadius:14,padding:20,border:"1px solid #E2E8F0",marginBottom:14}}>
+        <div style={{fontWeight:700,fontSize:13,color:"#1E3A5F",marginBottom:8}}>💬 Catatan & Rekomendasi Tindak Lanjut</div>
+        <textarea value={catatan} onChange={e=>setCatatan(e.target.value)}
+          placeholder="Tuliskan observasi, komitmen perbaikan, atau rencana tindak lanjut..."
+          style={{width:"100%",minHeight:80,padding:"10px 12px",borderRadius:8,border:"1.5px solid #CBD5E1",
+            fontSize:13,lineHeight:1.6,outline:"none",resize:"vertical",color:"#1E3A5F"}} />
+      </div>
+
+      {/* Score bar */}
+      {Object.keys(scores).length>0&&(
+        <div style={{background:"#1E3A5F",borderRadius:14,padding:18,marginBottom:14,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+          <div>
+            <div style={{color:"rgba(255,255,255,0.55)",fontSize:11,fontWeight:600}}>SKOR SEMENTARA</div>
+            <div style={{color:"#FFF",fontSize:30,fontWeight:900}}>
+              {totalScore.toFixed(2)} <span style={{fontSize:14,color:"rgba(255,255,255,0.45)"}}>/5.00</span>
+            </div>
+          </div>
+          <div style={{display:"flex",gap:4}}>
+            {[1,2,3,4,5].map(n=>(
+              <div key={n} style={{width:10,height:36,borderRadius:3,
+                background:totalScore>=n-0.5?"#4DF0B4":"rgba(255,255,255,0.15)"}} />
+            ))}
+          </div>
+        </div>
+      )}
+
+      <button onClick={handleSubmit} disabled={!allFilled||!evalName||!evtr||!month}
+        style={{...btnStyle,width:"100%",padding:14,fontSize:15,fontWeight:800,
+          opacity:allFilled&&evalName&&evtr&&month?1:0.4,
+          cursor:allFilled&&evalName&&evtr&&month?"pointer":"not-allowed"}}>
+        Simpan & Hasilkan Klasifikasi →
+      </button>
+      <div style={{textAlign:"center",fontSize:11,color:"#94A3B8",marginTop:8}}>
+        Hasil evaluasi wajib dicetak dan ditandatangani bersama sesuai protokol MARKING
+      </div>
+    </div>
+  );
+}
+
+// ─── TAB 3: MATRIX ───────────────────────────────────────────────────────────
+
+function MatrixKomposisi() {
+  const [selected,setSelected] = useState(null);
+  const teamProfiles = ["Dominan Performer","Dominan Bisa-Tidak Mau","Dominan Mau-Tidak Bisa","Dominan Resistif"];
+  const teamColors   = ["#00875A","#FF8B00","#0065FF","#DE350B"];
+  const teamIcons    = ["🚀","⚡","📈","🔴"];
+
+  return (
+    <div>
+      <div style={{background:"#1E3A5F",borderRadius:14,padding:18,marginBottom:18,color:"#FFF"}}>
+        <div style={{fontWeight:800,fontSize:17,marginBottom:6}}>🗂️ Matrix Komposisi: Profil Kaunit × Profil Tim</div>
+        <div style={{fontSize:12,color:"rgba(255,255,255,0.65)",lineHeight:1.6}}>
+          Klik setiap sel untuk melihat detail strategi MARKING yang direkomendasikan.
+        </div>
+      </div>
+
+      <div style={{overflowX:"auto"}}>
+        <table style={{borderCollapse:"separate",borderSpacing:6,minWidth:700,width:"100%"}}>
+          <thead>
+            <tr>
+              <th style={{padding:"10px 14px",background:"#F1F5F9",borderRadius:8,fontSize:11,color:"#64748B",fontWeight:700,textAlign:"left",minWidth:130}}>
+                KAUNIT ↓ &nbsp;/&nbsp; TIM →
+              </th>
+              {teamProfiles.map((t,i)=>(
+                <th key={t} style={{padding:"10px 8px",background:teamColors[i],borderRadius:8,color:"#FFF",fontWeight:700,fontSize:11,textAlign:"center",minWidth:130}}>
+                  <div style={{fontSize:18,marginBottom:4}}>{teamIcons[i]}</div>
+                  {t}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {MATRIX_DATA.map(row=>(
+              <tr key={row.kaunit}>
+                <td style={{padding:"10px 14px",background:row.kaunitColor,borderRadius:8,verticalAlign:"middle"}}>
+                  <div style={{fontWeight:900,fontSize:24,color:"#FFF"}}>{row.kaunit}</div>
+                  <div style={{fontSize:10,color:"rgba(255,255,255,0.85)",whiteSpace:"pre-line",lineHeight:1.4,marginTop:2}}>
+                    {row.kaunitLabel}
+                  </div>
+                </td>
+                {row.teams.map((cell,ci)=>{
+                  const isSel  = selected?.kaunit===row.kaunit&&selected?.ci===ci;
+                  const isWarn = row.kaunit==="D"&&ci===3;
+                  return (
+                    <td key={ci} onClick={()=>setSelected(isSel?null:{...cell,kaunit:row.kaunit,kaunitLabel:row.kaunitLabel,ci})}
+                      style={{padding:0,cursor:"pointer",verticalAlign:"top"}}>
+                      <div style={{padding:"12px 10px",borderRadius:8,minHeight:90,
+                        background:isSel?teamColors[ci]:isWarn?"#FFEBE6":"#F8FAFC",
+                        border:`2px solid ${isSel?teamColors[ci]:isWarn?"#DE350B":"#E2E8F0"}`,
+                        transition:"all 0.15s"}}>
+                        <div style={{fontSize:11,fontWeight:700,color:isSel?"#FFF":isWarn?"#DE350B":"#1E3A5F",lineHeight:1.5}}>
+                          {isWarn&&"⚠️ "}{cell.strategy.slice(0,55)}...
+                        </div>
+                        <div style={{fontSize:10,color:isSel?"rgba(255,255,255,0.6)":"#94A3B8",marginTop:6}}>
+                          Klik detail →
+                        </div>
+                      </div>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {selected&&(
+        <div style={{marginTop:18,background:"#FFF",border:`2px solid ${teamColors[selected.ci]}`,borderRadius:14,padding:22}}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
+            <div>
+              <div style={{fontSize:11,color:"#64748B",fontWeight:700,marginBottom:4}}>STRATEGI MARKING</div>
+              <div style={{fontWeight:800,fontSize:16,color:"#1E3A5F"}}>
+                Kaunit {selected.kaunit}: {selected.kaunitLabel.replace("\n"," ")}
+              </div>
+              <div style={{fontWeight:700,fontSize:14,color:teamColors[selected.ci],marginTop:3}}>
+                {["🚀","⚡","📈","🔴"][selected.ci]} Tim {selected.profile}
+              </div>
+            </div>
+            <button onClick={()=>setSelected(null)}
+              style={{background:"none",border:"none",cursor:"pointer",fontSize:20,color:"#94A3B8"}}>✕</button>
+          </div>
+          <div style={{marginTop:14,padding:"14px 18px",background:"#F8FAFC",borderRadius:10,fontSize:13,color:"#1E3A5F",lineHeight:1.8}}>
+            {selected.strategy}
+          </div>
+          <div style={{marginTop:14,display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8}}>
+            {[
+              {b:"Bulan 1",f:"Clarify & Commit",w:"#0065FF",d:"Identifikasi root cause, buat rencana perbaikan, komitmen bersama."},
+              {b:"Bulan 2",f:"Warn & Change",   w:"#FF8B00",d:"Evaluasi perubahan, pendampingan intensif, eskalasi risiko bulan 3."},
+              {b:"Bulan 3",f:"Final Notice",    w:"#DE350B",d:"Keputusan final: layak atau tidak layak menempati posisi."},
+            ].map(x=>(
+              <div key={x.b} style={{background:x.w,borderRadius:10,padding:"12px 14px",color:"#FFF"}}>
+                <div style={{fontSize:10,opacity:0.75,fontWeight:700}}>{x.b}</div>
+                <div style={{fontWeight:800,fontSize:13,marginTop:2}}>{x.f}</div>
+                <div style={{fontSize:11,opacity:0.85,marginTop:4,lineHeight:1.5}}>{x.d}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div style={{marginTop:18,background:"#FFF",borderRadius:14,padding:18,border:"1px solid #E2E8F0"}}>
+        <div style={{fontWeight:700,fontSize:14,color:"#1E3A5F",marginBottom:12}}>📖 Panduan Profil Kaunit</div>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:10}}>
+          {MATRIX_DATA.map(row=>(
+            <div key={row.kaunit} style={{border:`1.5px solid ${row.kaunitColor}`,borderRadius:10,overflow:"hidden"}}>
+              <div style={{background:row.kaunitColor,padding:"8px 12px",color:"#FFF",fontWeight:900,fontSize:20}}>
+                {row.kaunit}
+              </div>
+              <div style={{padding:"10px 12px"}}>
+                <div style={{fontSize:12,fontWeight:600,color:"#1E3A5F",whiteSpace:"pre-line",lineHeight:1.5}}>
+                  {row.kaunitLabel}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── MICRO COMPONENTS ────────────────────────────────────────────────────────
+
+const inputStyle = {
+  width:"100%", padding:"9px 12px", borderRadius:8,
+  border:"1.5px solid #CBD5E1", fontSize:13, color:"#1E3A5F",
+  outline:"none", display:"block",
+};
+
+const btnStyle = {
+  width:"100%", padding:"11px 16px", borderRadius:10, border:"none",
+  background:"#003087", color:"#FFF", fontWeight:700, fontSize:14,
+  letterSpacing:0.3, transition:"all 0.15s",
+};
+
+function Tag({ num, label, style={} }) {
+  return (
+    <div style={{fontWeight:700,fontSize:14,color:"#1E3A5F",marginBottom:10,display:"flex",alignItems:"center",gap:8,...style}}>
+      <span style={{background:"#003087",color:"#FFF",borderRadius:5,padding:"1px 9px",fontSize:11}}>STEP {num}</span>
+      {label}
+    </div>
+  );
+}
+
+function ScoreBox({ label, val }) {
+  return (
+    <div style={{background:"#FFF",borderRadius:8,padding:"8px 12px",textAlign:"center"}}>
+      <div style={{fontSize:10,color:"#64748B",fontWeight:700}}>{label}</div>
+      <div style={{fontSize:26,fontWeight:900,color:"#1E3A5F"}}>{val.toFixed(1)}</div>
+      <div style={{fontSize:9,color:"#94A3B8"}}>dari 5.0</div>
+    </div>
+  );
+}
+
+function FieldBox({ label, value, onChange, placeholder }) {
+  return (
+    <div>
+      <label style={{fontSize:11,fontWeight:600,color:"#64748B",display:"block",marginBottom:4}}>{label}</label>
+      <input value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder}
+        style={inputStyle} />
+    </div>
+  );
+}
+
+// ─── MAIN ────────────────────────────────────────────────────────────────────
+
+const TABS = [
+  { label:"🗺️ Mapping Mantri",   sub:"Klasifikasi & Segmentasi" },
+  { label:"📋 Form Penilaian",    sub:"Evaluasi Terstruktur" },
+  { label:"🔲 Matrix Komposisi",  sub:"Strategi MARKING" },
+];
+
+function App() {
+  const [tab, setTab] = useState(0);
+  return (
+    <div style={{fontFamily:"'Segoe UI',Arial,sans-serif",minHeight:"100vh",background:"#F0F4F8",padding:16}}>
+      {/* Header */}
+      <div style={{background:"linear-gradient(135deg,#003087 0%,#005BBB 100%)",borderRadius:16,padding:"20px 24px",marginBottom:18,color:"#FFF",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+        <div>
+          <div style={{fontSize:10,opacity:0.6,fontWeight:700,letterSpacing:2,textTransform:"uppercase"}}>
+            BRI Mikro Region 8 · 2026
+          </div>
+          <div style={{fontSize:24,fontWeight:900,letterSpacing:-0.5,marginTop:3}}>TEORI MARKING</div>
+          <div style={{fontSize:12,opacity:0.7,marginTop:3}}>Management Control System — Tumbuh Sehat</div>
+        </div>
+        <div style={{textAlign:"right"}}>
+          <div style={{fontSize:9,opacity:0.5,marginBottom:5}}>RAHASIA · KHUSUS INTERNAL</div>
+          <div style={{display:"flex",gap:6,justifyContent:"flex-end"}}>
+            {Object.values(SEGMENTS).map(s=>(
+              <div key={s.label} title={s.label}
+                style={{background:"rgba(255,255,255,0.15)",borderRadius:7,padding:"5px 8px",fontSize:16}}>
+                {s.icon}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8,marginBottom:18}}>
+        {TABS.map((t,i)=>(
+          <button key={i} onClick={()=>setTab(i)}
+            style={{padding:"12px 14px",borderRadius:12,border:`2px solid ${tab===i?"#003087":"#E2E8F0"}`,
+              background:tab===i?"#003087":"#FFF",cursor:"pointer",textAlign:"left",transition:"all 0.15s"}}>
+            <div style={{fontWeight:700,fontSize:13,color:tab===i?"#FFF":"#1E3A5F"}}>{t.label}</div>
+            <div style={{fontSize:11,color:tab===i?"rgba(255,255,255,0.6)":"#94A3B8",marginTop:2}}>{t.sub}</div>
+          </button>
+        ))}
+      </div>
+
+      {/* Content */}
+      {tab===0&&<MantriMapping />}
+      {tab===1&&<FormPenilaian />}
+      {tab===2&&<MatrixKomposisi />}
+
+      <div style={{textAlign:"center",marginTop:22,fontSize:10,color:"#CBD5E1"}}>
+        BRI Mikro Region 8 · Management Control System · RAHASIA DAN TERBATAS · KHUSUS INTERNAL
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
